@@ -10,30 +10,17 @@ let ready = false
 let initializing: Promise<void> = null
 let dir: string = null
 
-let isDequeuingJobs = false
-let jobQueue: Function[] = []
-
-function recursivelyExecJobStack(nbFnToExec : number){
-    if(nbFnToExec == 0) {
-        isDequeuingJobs = false
-        return;
-    }
-    
-    jobQueue.splice(0, 1)[0]().then(()=>recursivelyExecJobStack(nbFnToExec-1))
-}
-
-const operationWorker = setInterval(() => {
-    if (jobQueue.length > 0 && !isDequeuingJobs) {
-        isDequeuingJobs = true
-        recursivelyExecJobStack(jobQueue.length)
-    }
-}, 1)
+// Storage operations run one at a time, in the order they were asked: each one starts when the one before it
+// has settled. Nothing runs while the queue is empty (it used to be polled every millisecond, even when idle).
+let lastJob: Promise<unknown> = Promise.resolve()
 
 function init(): Promise<void> {
     if (!initializing) {
         initializing = (async () => {
-            // PERSIST_DIR unset: node-persist's default (.node-persist/storage under the cwd), as always
-            const options = await persist.init(persistDir ? {dir: persistDir} : {})
+            // PERSIST_DIR unset: node-persist's default (.node-persist/storage under the cwd), as always.
+            // expiredInterval 0 (off): no item is ever saved with a TTL, so node-persist's sweep (every 2 minutes it
+            // read and parsed every file of the store) could never remove anything.
+            const options = await persist.init({...(persistDir ? {dir: persistDir} : {}), expiredInterval: 0})
             dir = options.dir
             // node-persist 4 names files sha256(key) instead of md5(key): copy the 3.x files before
             // the first read, or every existing room would vanish (MIGRATIONS.md)
@@ -50,7 +37,7 @@ async function safeOperation(cb: Function) {
         await init()
     }
     
-    jobQueue.push(cb)
+    lastJob = lastJob.then(() => cb())
 }
 
 async function safeSet(id: string, data: any) {

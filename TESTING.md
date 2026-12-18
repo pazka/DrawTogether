@@ -17,7 +17,7 @@ and served from `/app/front/build`.
 docker run --rm -v "$PWD":/src:ro node:26-alpine sh -c \
   'mkdir /a && cd /src && tar --exclude=./node_modules -cf - . | tar -xf - -C /a && cd /a \
    && npm ci --ignore-scripts && node --test --test-reporter=spec test/server.test.js test/imageController.test.js test/compile.test.js \
-   test/persistMigration.test.js test/config.test.js test/log.test.js'
+   test/persistMigration.test.js test/config.test.js test/log.test.js test/storage.test.js'
 
 # recompile after editing a .ts (CRLF output, set in tsconfig): compile in a container, copy the JS out
 docker run --rm -v "$PWD":/src:ro -v "$PWD/.tsc-out":/out node:26-alpine sh -c \
@@ -117,6 +117,13 @@ the new image must log the migration and serve the same `/api/room/all` and room
 image; a room drawn after the upgrade survives a restart (second start: `0 copied`); the old image again
 (rollback) still serves the pre-upgrade rooms. Checked to fail with node-persist 4 and no migration (empty
 room list).
+
+`test/storage.test.js` (3 tests; `test/storage-child.js` loads the committed `Services/storage.js` in a child process on a
+temp `PERSIST_DIR`): with a slow, uneven node-persist, operations still run one at a time in the order they were
+asked (a read sees the write asked just before it, the last of 20 saves wins); the store starts no background work
+(no node-persist expiry sweep, which re-read and parsed every room file every 2 minutes although no item has a
+TTL, and no timer under 1 s: the job queue used to be polled every millisecond); once its work is done the process
+exits by itself (nothing keeps running while idle). pazka/hosh-management#70.
 
 `test/imageController.test.js` (2 tests) loads the committed controller with a fake `fs` (slow `unlink`):
 a refused extension is deleted and never moved or linked; an accepted image is moved and linked.
