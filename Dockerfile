@@ -1,7 +1,7 @@
 ﻿# ---- Stage 1: build the React front (build-only; only front/build reaches the runtime image) ----
 # react-scripts 4 (webpack 4) hashes with md4, which OpenSSL 3 (node >= 17) only offers through the
 # legacy provider. Same node line as the runtime stage (node 16 is EOL); the flag is build-only.
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS front
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS front
 ENV NODE_OPTIONS=--openssl-legacy-provider
 
 WORKDIR /front
@@ -16,7 +16,7 @@ COPY front/ ./
 RUN npm run build
 
 # ---- Stage 2: runtime ----
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 # Create app directory
 WORKDIR /app
