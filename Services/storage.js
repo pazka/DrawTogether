@@ -23,25 +23,11 @@ const log_1 = require("./log");
 let ready = false;
 let initializing = null;
 let dir = null;
-let isDequeuingJobs = false;
-let jobQueue = [];
-function recursivelyExecJobStack(nbFnToExec) {
-    if (nbFnToExec == 0) {
-        isDequeuingJobs = false;
-        return;
-    }
-    jobQueue.splice(0, 1)[0]().then(() => recursivelyExecJobStack(nbFnToExec - 1));
-}
-const operationWorker = setInterval(() => {
-    if (jobQueue.length > 0 && !isDequeuingJobs) {
-        isDequeuingJobs = true;
-        recursivelyExecJobStack(jobQueue.length);
-    }
-}, 1);
+let lastJob = Promise.resolve();
 function init() {
     if (!initializing) {
         initializing = (() => __awaiter(this, void 0, void 0, function* () {
-            const options = yield persist.init(paths_1.persistDir ? { dir: paths_1.persistDir } : {});
+            const options = yield persist.init(Object.assign(Object.assign({}, (paths_1.persistDir ? { dir: paths_1.persistDir } : {})), { expiredInterval: 0 }));
             dir = options.dir;
             (0, persistMigration_1.migrateMd5ToSha256)(options.dir, (0, log_1.migrationLog)());
             ready = true;
@@ -55,7 +41,7 @@ function safeOperation(cb) {
         if (!ready) {
             yield init();
         }
-        jobQueue.push(cb);
+        lastJob = lastJob.then(() => cb());
     });
 }
 function safeSet(id, data) {
