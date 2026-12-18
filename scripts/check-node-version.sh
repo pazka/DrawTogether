@@ -11,7 +11,7 @@ IMAGE=${1:?usage: check-node-version.sh IMAGE [NODE_BIN]}
 NODE_BIN=${2:-node}
 MIN_22=22.24.0
 MIN_24=24.24.0
-MIN_26=26.15.0
+MIN_26=26.15.1
 v=$(docker run --rm --network none --entrypoint "$NODE_BIN" "$IMAGE" -p 'process.versions.node')
 major=${v%%.*}
 case "$major" in
