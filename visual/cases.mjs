@@ -168,6 +168,20 @@ export const CASES = [
     ready: `!!document.querySelector(".layer-controls input[name=layerImg]") && !!document.querySelector(".layer-controls input[name=projectFile]")
       && document.querySelector(".layer-controls").innerText.includes("Close background upload")
       && document.querySelector(".layer-controls").innerText.includes("Close Upload")`,
+    // Flake fix (hub #12, 2026-12-19/20): the panel is centred (fixed, margin auto, width fit-content) and with
+    // both forms open its width is fractional. At 1024 the page is wider than the viewport (the 1200 px board
+    // image), so captureBeyondViewport re-lays the fixed panel out at a fractional x that the capture snapped
+    // one way or the other (two or three different pictures over a few runs). Pin it where the visitor sees
+    // it, at a whole pixel, and give each of its columns a whole-pixel width so the file input and the
+    // dividers inside it land on whole pixels too: same look, one picture.
+    fixJs: `(() => {
+      const e = document.querySelector(".layer-controls");
+      const cols = [...e.children].map((c) => [c, Math.ceil(c.getBoundingClientRect().width)]);
+      const left = Math.round(e.getBoundingClientRect().left);
+      for (const [c, w] of cols) Object.assign(c.style, { flex: "0 0 auto", width: w + "px", boxSizing: "border-box" });
+      Object.assign(e.style, { marginLeft: "0", marginRight: "0", right: "auto", left: left + "px", width: "max-content" });
+      return true;
+    })()`,
   },
   {
     // a second visitor named "Visual Bob" moves their mouse: the first one sees 2 users and Bob's pointer
